@@ -222,7 +222,7 @@ const alwaysOn = {
 };
 alwaysOn.total = Object.values(alwaysOn).reduce((a, b) => a + b, 0);
 
-const result = { label, root, measuredAt: new Date().toISOString(), alwaysOn, claudeMd, skills: skillList, commands: commandList, agents: agentList, mcp, workflows: flows };
+const result = { label, root: path.basename(root), measuredAt: new Date().toISOString(), alwaysOn, claudeMd, skills: skillList, commands: commandList, agents: agentList, mcp, workflows: flows };
 
 let outFile = null;
 if (args.includes('--save')) {
