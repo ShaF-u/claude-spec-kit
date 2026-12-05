@@ -10,6 +10,8 @@ user-invocable: true
 disable-model-invocation: false
 ---
 
+**返答は必ず日本語で行うこと。** ユーザーへの質問・進捗・エラー・報告、および生成する成果物はすべて日本語で書く（コード・識別子・コマンドは除く）。
+
 ## Checklist Purpose: "Unit Tests for English"
 
 **CRITICAL CONCEPT**: Checklists are **UNIT TESTS FOR REQUIREMENTS WRITING** - they validate the quality, clarity, and completeness of requirements in a given domain.

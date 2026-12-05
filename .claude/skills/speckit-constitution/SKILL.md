@@ -10,6 +10,8 @@ user-invocable: true
 disable-model-invocation: false
 ---
 
+**返答は必ず日本語で行うこと。** ユーザーへの質問・進捗・エラー・報告、および生成する成果物はすべて日本語で書く（コード・識別子・コマンドは除く）。
+
 ## Input and scope
 
 `$ARGUMENTS` = principles / governance changes. The constitution and the report are in Japanese.
