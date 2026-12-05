@@ -48,7 +48,11 @@ speckit スキル（と implement が使う TDD・verification）を `~/.claude/
 
 あわせて次も入れる（何度実行しても重複しない）:
 
-- `~/.claude/CLAUDE.md` に「返答は必ず日本語」の1行を追記 → speckit 以外の普段の会話も日本語になる。
+- `user/` のユーザー設定（別 PC でも同じ環境にするため）:
+  - `CLAUDE.md` → `~/.claude/CLAUDE.md` に**無い行だけ追記**（「返答は必ず日本語」やコンテキスト削減のルール）。既にある行・自分で足した行は消さない。
+  - `settings.json` → `~/.claude/settings.json` に**無いキーだけ追加**（フック・ステータスライン・ADHD プラグイン・モデル等）。既にある値はそのまま。パスの `{{CLAUDE_DIR}}` はその PC の `~/.claude` に置き換わる。
+  - `hooks/`（read-guard・bash-guard・run-filtered）と `statusline.js` → `~/.claude/` へコピー（原本はここ）。
+  - この PC で設定を変えたら `user/` にも反映してコミットする。
 - `claude-auto` コマンド（`~/.local/bin/`）と `~/.claude/auto-mode.md`。`claude` の代わりに `claude-auto` で起動すると、ツールの許可確認なし（`--dangerously-skip-permissions`）、かつ「コミットしていい？」などの確認なしで push まで進める。main への force push・履歴の書き換え・対象外の削除だけはしない。普段は `claude`、任せきりにしたい時だけ `claude-auto`。
 
 **キットを変更するときはこのリポジトリで編集する**（原本はここ）。`bench` で計測・検査してから `node install.mjs` で反映。ユーザースコープの方が優先されるので、このリポジトリ内でも install するまで変更は効かない。`~/.claude/skills/speckit-*` を直接編集しても次の install で上書きされる。

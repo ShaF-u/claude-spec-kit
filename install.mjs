@@ -2,13 +2,14 @@
 // Installs the kit into user scope so every project can use it:
 //   .claude/skills/speckit-* (+ skills they call) -> ~/.claude/skills/
 //   .specify scaffold (no project constitution)   -> ~/.claude/speckit/specify/
-//   Japanese-reply rule (appended once)           -> ~/.claude/CLAUDE.md
+//   user/hooks, user/statusline.js (copied)       -> ~/.claude/
+//   user/CLAUDE.md, user/settings.json (merged)   -> ~/.claude/  (existing lines/values kept)
 //   claude-auto launcher + auto-mode.md           -> ~/.local/bin/, ~/.claude/
 // speckit-specify / speckit-constitution copy the scaffold into a project
 // that has no .specify/ yet. Re-run after editing the kit here.
 //
 // Usage: node install.mjs
-import { cpSync, existsSync, readdirSync, rmSync, mkdirSync, readFileSync, appendFileSync, chmodSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, rmSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,17 +40,71 @@ for (const item of ['.gitignore', 'init-options.json', 'templates', 'scripts']) 
 console.log(`skills   -> ${dstSkills}\n  ${skills.join('\n  ')}`);
 console.log(`scaffold -> ${scaffold}`);
 
-// Reply in Japanese in every session, not only inside speckit skills.
+// User-scope config (user/): hooks and statusline are copied (the kit is the original);
+// CLAUDE.md and settings.json are merged so lines/values already on this PC are kept.
+const userSrc = path.join(root, 'user');
+const claudeDirFwd = userClaude.replace(/\\/g, '/');
+
+cpSync(path.join(userSrc, 'hooks'), path.join(userClaude, 'hooks'), { recursive: true });
+cpSync(path.join(userSrc, 'statusline.js'), path.join(userClaude, 'statusline.js'));
+console.log(`hooks    -> ${path.join(userClaude, 'hooks')}`);
+
+// CLAUDE.md: add each "# heading" section that is missing, and each missing line
+// at the end of a section that already exists. Nothing is removed or reordered.
+const splitSections = (text) => {
+  const sections = [];
+  for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
+    if (line.startsWith('# ') || sections.length === 0) sections.push({ head: line.startsWith('# ') ? line : '', lines: [] });
+    if (!line.startsWith('# ')) sections.at(-1).lines.push(line);
+  }
+  return sections;
+};
 const userMd = path.join(userClaude, 'CLAUDE.md');
-const jaRule = '- 返答は必ず日本語で行うこと（コード・識別子・コマンドは除く）。';
-const current = existsSync(userMd) ? readFileSync(userMd, 'utf8') : '';
-if (!current.includes(jaRule)) {
-  const sep = current === '' || current.endsWith('\n') ? '' : '\n';
-  appendFileSync(userMd, `${sep}\n# 言語\n\n${jaRule}\n`);
-  console.log(`CLAUDE.md -> ${userMd} (日本語ルールを追記)`);
-} else {
-  console.log(`CLAUDE.md -> ${userMd} (日本語ルールは追記済み)`);
+const have = splitSections(existsSync(userMd) ? readFileSync(userMd, 'utf8') : '');
+let added = 0;
+for (const sec of splitSections(readFileSync(path.join(userSrc, 'CLAUDE.md'), 'utf8'))) {
+  const body = sec.lines.filter((l) => l.trim() !== '');
+  const mine = have.find((h) => h.head === sec.head);
+  if (!mine) {
+    have.push({ head: sec.head, lines: ['', ...body, ''] });
+    added += body.length;
+    continue;
+  }
+  const missing = body.filter((l) => !mine.lines.includes(l));
+  if (!missing.length) continue;
+  let end = mine.lines.length;
+  while (end > 0 && mine.lines[end - 1].trim() === '') end--;
+  mine.lines.splice(end, 0, ...missing);
+  added += missing.length;
 }
+if (added) {
+  const text = have.map((s) => (s.head ? [s.head, ...s.lines] : s.lines).join('\n')).join('\n').replace(/^\n+/, '').replace(/\n*$/, '\n');
+  writeFileSync(userMd, text);
+}
+console.log(`CLAUDE.md -> ${userMd} (${added} 行追加)`);
+
+// settings.json: keys missing on this PC are added; existing values win.
+// Hooks are added per event when no hook with the same command is there yet.
+const settingsPath = path.join(userClaude, 'settings.json');
+const settings = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {};
+const kitSettings = JSON.parse(readFileSync(path.join(userSrc, 'settings.json'), 'utf8').replaceAll('{{CLAUDE_DIR}}', claudeDirFwd));
+const mergeMissing = (dst, src) => {
+  for (const [k, v] of Object.entries(src)) {
+    if (!(k in dst)) dst[k] = v;
+    else if (v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object') mergeMissing(dst[k], v);
+  }
+};
+const { hooks: kitHooks = {}, ...kitRest } = kitSettings;
+mergeMissing(settings, kitRest);
+settings.hooks ??= {};
+const norm = (c) => c.replace(/\\/g, '/').toLowerCase();
+for (const [event, groups] of Object.entries(kitHooks)) {
+  settings.hooks[event] ??= [];
+  const present = new Set(settings.hooks[event].flatMap((g) => (g.hooks || []).map((h) => norm(h.command || ''))));
+  for (const g of groups) if (!g.hooks.every((h) => present.has(norm(h.command)))) settings.hooks[event].push(g);
+}
+writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
+console.log(`settings -> ${settingsPath}`);
 
 // claude-auto: launches claude with no permission prompts and no "shall I?" questions.
 // ~/.local/bin is where the native claude installer puts claude itself, so it is on PATH.
