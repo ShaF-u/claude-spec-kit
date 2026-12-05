@@ -5,12 +5,14 @@
 //   user/hooks, user/statusline.js (copied)       -> ~/.claude/
 //   user/CLAUDE.md, user/settings.json (merged)   -> ~/.claude/  (existing lines/values kept)
 //   claude-auto launcher + auto-mode.md           -> ~/.local/bin/, ~/.claude/
+//   MCP context-reduction-core (built from context/) -> ~/.local/bin/ + claude mcp add --scope user
 // speckit-specify / speckit-constitution copy the scaffold into a project
 // that has no .specify/ yet. Re-run after editing the kit here.
 //
-// Usage: node install.mjs
+// Usage: node install.mjs [--rebuild-mcp]
 import { cpSync, existsSync, readdirSync, rmSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -116,3 +118,42 @@ cpSync(path.join(autoDir, 'claude-auto.cmd'), path.join(binDir, 'claude-auto.cmd
 cpSync(path.join(autoDir, 'claude-auto'), path.join(binDir, 'claude-auto'));
 if (process.platform !== 'win32') chmodSync(path.join(binDir, 'claude-auto'), 0o755);
 console.log(`claude-auto -> ${binDir}`);
+
+// MCP server context-reduction-core (C++, in the context/ submodule): build it,
+// put the binary next to claude in ~/.local/bin and register it for all projects.
+// Skipped when it is already registered and the binary exists; --rebuild-mcp forces it.
+// Needs CMake and a C++ compiler (Visual Studio with C++ on Windows); without them
+// the rest of the install still succeeds and this step only prints what is missing.
+const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { stdio: 'inherit', ...opts });
+const quiet = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' });
+const mcpName = 'context-reduction-core';
+const exeName = process.platform === 'win32' ? 'aistudio_core_cli.exe' : 'aistudio_core_cli';
+const mcpExe = path.join(binDir, exeName);
+const registered = quiet('claude', ['mcp', 'get', mcpName]).status === 0;
+const rebuild = process.argv.includes('--rebuild-mcp');
+
+const installMcp = () => {
+  if (registered && existsSync(mcpExe) && !rebuild) return 'already installed';
+  const ctx = path.join(root, 'context');
+  if (!existsSync(path.join(ctx, 'CMakeLists.txt'))) {
+    run('git', ['-C', root, 'submodule', 'update', '--init', 'context']);
+    if (!existsSync(path.join(ctx, 'CMakeLists.txt'))) return 'skipped: could not fetch the context submodule';
+  }
+  if (quiet('cmake', ['--version']).status !== 0) return 'skipped: CMake not found (install CMake and Visual Studio with C++, then re-run)';
+  const build = path.join(ctx, 'build');
+  console.log('MCP: building aistudio_core_cli (first time takes a few minutes)...');
+  if (run('cmake', ['-S', ctx, '-B', build]).status !== 0) return 'failed: cmake configure (is a C++ compiler installed?)';
+  if (run('cmake', ['--build', build, '--config', 'Release', '--target', 'aistudio_core_cli', '--parallel']).status !== 0) return 'failed: build';
+  const built = [path.join(build, 'Core', 'Release', exeName), path.join(build, 'Core', exeName)].find(existsSync);
+  if (!built) return 'failed: built binary not found';
+  try {
+    cpSync(built, mcpExe);
+  } catch {
+    return `failed: could not replace ${mcpExe} (close every Claude Code window, then re-run)`;
+  }
+  if (!registered) {
+    if (run('claude', ['mcp', 'add', '--scope', 'user', mcpName, '--', mcpExe, '--mcp']).status !== 0) return 'failed: claude mcp add';
+  }
+  return `installed -> ${mcpExe}`;
+};
+console.log(`MCP ${mcpName}: ${installMcp()}`);
