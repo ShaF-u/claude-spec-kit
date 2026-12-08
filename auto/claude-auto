@@ -1,2 +1,2 @@
 #!/bin/sh
-exec claude --dangerously-skip-permissions --append-system-prompt-file "$HOME/.claude/auto-mode.md" "$@"
+exec claude --dangerously-skip-permissions --append-system-prompt-file "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/auto-mode.md" "$@"

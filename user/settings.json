@@ -3,6 +3,7 @@
     "MCP_TIMEOUT": "120000"
   },
   "model": "opus",
+  "language": "japanese",
   "hooks": {
     "PreToolUse": [
       {

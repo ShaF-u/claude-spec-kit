@@ -10,7 +10,7 @@ user-invocable: true
 disable-model-invocation: false
 ---
 
-**返答は必ず日本語で行うこと。** ユーザーへの質問・進捗・エラー・報告、および生成する成果物はすべて日本語で書く（コード・識別子・コマンドは除く）。
+生成する成果物（spec・plan・tasks などのファイル）は日本語で書く（コード・識別子・コマンドは除く）。返答の言語はユーザー設定（`language`・CLAUDE.md）に従う。
 
 ## Deprecation Notice
 

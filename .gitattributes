@@ -1,1 +1,2 @@
 auto/claude-auto text eol=lf
+*.cmd text eol=crlf

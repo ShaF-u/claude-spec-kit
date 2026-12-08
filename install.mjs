@@ -4,12 +4,15 @@
 //   .specify scaffold (no project constitution)   -> ~/.claude/speckit/specify/
 //   user/hooks, user/statusline.js (copied)       -> ~/.claude/
 //   user/CLAUDE.md, user/settings.json (merged)   -> ~/.claude/  (existing lines/values kept)
-//   claude-auto launcher + auto-mode.md           -> ~/.local/bin/, ~/.claude/
+//   claude-auto / claude-auto-admin + auto-mode.md -> ~/.local/bin/, ~/.claude/
 //   MCP context-reduction-core (built from context/) -> ~/.local/bin/ + claude mcp add --scope user
+// "~/.claude" above is CLAUDE_CONFIG_DIR when it is set (one folder per account);
+// the .specify scaffold always goes to ~/.claude/speckit/specify/ (the skills read it there).
 // speckit-specify / speckit-constitution copy the scaffold into a project
 // that has no .specify/ yet. Re-run after editing the kit here.
 //
-// Usage: node install.mjs [--rebuild-mcp]
+// Usage: node install.mjs [--rebuild-mcp] [--no-mcp]
+//   CLAUDE_CONFIG_DIR=... node install.mjs   installs into that account's folder
 import { cpSync, existsSync, readdirSync, rmSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -17,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const userClaude = path.join(os.homedir(), '.claude');
+const userClaude = process.env.CLAUDE_CONFIG_DIR ? path.resolve(process.env.CLAUDE_CONFIG_DIR) : path.join(os.homedir(), '.claude');
 const srcSkills = path.join(root, '.claude', 'skills');
 const dstSkills = path.join(userClaude, 'skills');
 
@@ -32,7 +35,7 @@ for (const name of skills) {
   cpSync(path.join(srcSkills, name), dst, { recursive: true });
 }
 
-const scaffold = path.join(userClaude, 'speckit', 'specify');
+const scaffold = path.join(os.homedir(), '.claude', 'speckit', 'specify');
 rmSync(scaffold, { recursive: true, force: true });
 for (const item of ['.gitignore', 'init-options.json', 'templates', 'scripts']) {
   const src = path.join(root, '.specify', item);
@@ -109,15 +112,18 @@ writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
 console.log(`settings -> ${settingsPath}`);
 
 // claude-auto: launches claude with no permission prompts and no "shall I?" questions.
+// claude-auto-admin (Windows): the same, in a new console elevated by UAC (Windows administrator).
 // ~/.local/bin is where the native claude installer puts claude itself, so it is on PATH.
+// The launchers read auto-mode.md from CLAUDE_CONFIG_DIR, or ~/.claude when it is not set.
 const autoDir = path.join(root, 'auto');
 const binDir = path.join(os.homedir(), '.local', 'bin');
 mkdirSync(binDir, { recursive: true });
 cpSync(path.join(autoDir, 'auto-mode.md'), path.join(userClaude, 'auto-mode.md'));
 cpSync(path.join(autoDir, 'claude-auto.cmd'), path.join(binDir, 'claude-auto.cmd'));
+cpSync(path.join(autoDir, 'claude-auto-admin.cmd'), path.join(binDir, 'claude-auto-admin.cmd'));
 cpSync(path.join(autoDir, 'claude-auto'), path.join(binDir, 'claude-auto'));
 if (process.platform !== 'win32') chmodSync(path.join(binDir, 'claude-auto'), 0o755);
-console.log(`claude-auto -> ${binDir}`);
+console.log(`claude-auto, claude-auto-admin -> ${binDir}`);
 
 // MCP server context-reduction-core (C++, in the context/ submodule): build it,
 // put the binary next to claude in ~/.local/bin and register it for all projects.
@@ -129,10 +135,10 @@ const quiet = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' });
 const mcpName = 'context-reduction-core';
 const exeName = process.platform === 'win32' ? 'aistudio_core_cli.exe' : 'aistudio_core_cli';
 const mcpExe = path.join(binDir, exeName);
-const registered = quiet('claude', ['mcp', 'get', mcpName]).status === 0;
 const rebuild = process.argv.includes('--rebuild-mcp');
 
 const installMcp = () => {
+  const registered = quiet('claude', ['mcp', 'get', mcpName]).status === 0;
   if (registered && existsSync(mcpExe) && !rebuild) return 'already installed';
   const ctx = path.join(root, 'context');
   if (!existsSync(path.join(ctx, 'CMakeLists.txt'))) {
@@ -156,4 +162,4 @@ const installMcp = () => {
   }
   return `installed -> ${mcpExe}`;
 };
-console.log(`MCP ${mcpName}: ${installMcp()}`);
+console.log(`MCP ${mcpName}: ${process.argv.includes('--no-mcp') ? 'skipped (--no-mcp)' : installMcp()}`);

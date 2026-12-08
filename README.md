@@ -49,12 +49,20 @@ speckit スキル（と implement が使う TDD・verification）を `~/.claude/
 あわせて次も入れる（何度実行しても重複しない）:
 
 - `user/` のユーザー設定（別 PC でも同じ環境にするため）:
-  - `CLAUDE.md` → `~/.claude/CLAUDE.md` に**無い行だけ追記**（「返答は必ず日本語」やコンテキスト削減のルール）。既にある行・自分で足した行は消さない。
+  - `CLAUDE.md` → `~/.claude/CLAUDE.md` に**無い行だけ追記**（「返答は必ず日本語」やコンテキスト削減のルール）。返答の言語は `settings.json` の `"language": "japanese"` でも全体に指定する（スキル側には書かない。スキルは成果物を日本語で書くことだけ指定する）。既にある行・自分で足した行は消さない。
   - `settings.json` → `~/.claude/settings.json` に**無いキーだけ追加**（フック・ステータスライン・ADHD プラグイン・モデル等）。既にある値はそのまま。パスの `{{CLAUDE_DIR}}` はその PC の `~/.claude` に置き換わる。
   - `hooks/`（read-guard・bash-guard・run-filtered）と `statusline.js` → `~/.claude/` へコピー（原本はここ）。
   - この PC で設定を変えたら `user/` にも反映してコミットする。
 - `claude-auto` コマンド（`~/.local/bin/`）と `~/.claude/auto-mode.md`。`claude` の代わりに `claude-auto` で起動すると、ツールの許可確認なし（`--dangerously-skip-permissions`）、かつ「コミットしていい？」などの確認なしで push まで進める。main への force push・履歴の書き換え・対象外の削除だけはしない。普段は `claude`、任せきりにしたい時だけ `claude-auto`。
+- `claude-auto-admin`（Windows）：`claude-auto` を **Windows の管理者として**新しいコンソールで起動する（UAC の確認が1回出る）。winget でのインストールやシステム設定の変更まで止まらずに任せたい時に使う。今のフォルダと `CLAUDE_CONFIG_DIR` は引き継ぐ。
 - MCP サーバー `context-reduction-core`：`context/` サブモジュールを取得し、Release でビルドして `~/.local/bin/` に置き、`claude mcp add --scope user` で登録する。登録済みなら何もしない。作り直すときは Claude Code を全部閉じてから `node install.mjs --rebuild-mcp`。**CMake と Visual Studio（C++ によるデスクトップ開発）が必要**。無ければこの手順だけ飛ばし、ほかは入る。初回のビルドは数分。
+
+**アカウントごとに設定フォルダを分けている場合**（`CLAUDE_CONFIG_DIR`）：`CLAUDE_CONFIG_DIR` を付けて実行すると、上の `~/.claude` の代わりにそのフォルダへ入る（`.specify` の雛形だけは常に `~/.claude/speckit/specify/`）。`claude-auto` も `CLAUDE_CONFIG_DIR` の `auto-mode.md` を読む。MCP のビルドを飛ばすときは `--no-mcp`。
+
+```
+set CLAUDE_CONFIG_DIR=%USERPROFILE%\.claude-account1
+node install.mjs --no-mcp
+```
 
 **キットを変更するときはこのリポジトリで編集する**（原本はここ）。`bench` で計測・検査してから `node install.mjs` で反映。ユーザースコープの方が優先されるので、このリポジトリ内でも install するまで変更は効かない。`~/.claude/skills/speckit-*` を直接編集しても次の install で上書きされる。
 
